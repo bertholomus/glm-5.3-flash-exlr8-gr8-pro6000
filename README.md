@@ -1,5 +1,9 @@
 # GLM-5.3-Flash on 1× RTX PRO 6000 Blackwell — `gr8` Recipe
 
+![GLM-5.3-Flash on one RTX PRO 6000 Blackwell: decode, prefill and concurrency](docs/card.png)
+
+If you are an agent booting this for someone, read [AGENTS.md](AGENTS.md) first, then the [Quickstart](#quickstart).
+
 **A [KindlingAI](https://github.com/kindlingai) recipe**, served by our [gr8](https://github.com/kindlingai/gr8) engine with our exlr8 weights. KindlingAI is Matt Mastracci ([@mmastrac](https://x.com/mmastrac)), Chuck ([@ck2084](https://x.com/ck2084)), Steve ([@coffeedev](https://x.com/coffeedev)) and Bertholomus AI ([@bertholomusai](https://x.com/bertholomusai)).
 
 [zai-org/GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) on **one** NVIDIA RTX PRO 6000 Blackwell (96 GB GDDR7, `sm_120a`) at its full advertised **1M-token context**, 4 sessions at once, DFlash2 speculative decoding, tool calling and an aligned prompt cache.
@@ -39,6 +43,8 @@ Cold prefill (gr8 `bench`, salted prompts):
 
 Long agent sessions ([kindlingai/realmark](https://github.com/kindlingai/realmark) `957f600`, `--probe --lanes 1 2 4`, reasoning effort low): **RIPAL 1,991.8 (C-)**, **48/48 tasks done**, no transient errors. Total decode 90.6 / 125.4 / 186.6 tok/s at 1 / 2 / 4 lanes, with ~95K / ~84K / ~76K tokens of context per lane. Card: [docs/results/bit201-realmark.card.txt](docs/results/bit201-realmark.card.txt).
 
+![RealMark ripal-v19 card — TUNE=speed bit201](docs/results/bit201-realmark.png)
+
 Checks: gr8 smoketest **14/14** (thinking on/off/budget, streaming, auto and forced tool calls, logprobs, exact `max_tokens`, context-limit refusal); needle at 128K found (131,013 tokens); count to 200 3/3 clean; 0 suspect characters; `max_model_len` 1,048,576. A tool request returns structured `tool_calls` (`finish_reason=tool_calls`).
 
 ### `TUNE=quality` (`k3`, full 3-bit experts)
@@ -53,7 +59,7 @@ This run started while another gr8 lane on a second GPU of the same host was at 
 
 ### Honest notes
 
-- gr8 `bench` reports `prompt cache report: FAIL` because the API's `cached_tokens` field reads 0. The cache itself works: cached repeats return their first token in 0.12–0.93 s (table above).
+- gr8 `bench` reports `prompt cache report: FAIL` because its short cached check (~422 tokens) is smaller than the `2,048`-token aligned checkpoint grid (`--prefill 2048`). On prompts ≥ 2,048 tokens (`8K/32K/128K` above and RealMark's 67K–95K sessions), checkpoints hit cleanly (`0.12–0.93 s` cached TTFT).
 - RealMark footnotes list lookup misses and word corruptions on some long-context edit tasks (see the card).
 - `TUNE=max-quality` (`k4`) was not measured on this image.
 
