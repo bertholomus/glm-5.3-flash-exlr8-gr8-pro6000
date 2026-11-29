@@ -1,0 +1,156 @@
+{
+ "version": 1,
+ "id": "glm-5.3-flash-exlr8-1x-pro6000",
+ "status": "experimental",
+ "title": "GLM-5.3-Flash",
+ "variant": "exlr8 bit201 (default) / K3 Strata, int4 KV, 1M ctx",
+ "summary": "GLM-5.3-Flash on one NVIDIA RTX PRO 6000 Blackwell (96 GB GDDR7) with gr8 Strata VRAM-first expert placement plus pinned host-RAM spill, a 1M-token INT4 KV pool, DFlash2 speculative decoding and an aligned prompt cache. Defaults to bit201 (TUNE=speed): RealMark RIPAL 1,991.8, 48/48 done. TUNE=quality runs full 3-bit K3.",
+ "model": "kindlingai/glm-5.3-flash-exlr8-k2-k3-k4",
+ "weights_commit": "901ad084f0afd2400820504910d3e684133ce183",
+ "hardware": "RTX PRO 6000 Blackwell (96 GB)",
+ "stack": [
+  "gr8",
+  "exlr8",
+  "Strata",
+  "DFlash2",
+  "int4 KV"
+ ],
+ "engine": {
+  "repo": "bertholomus/gr8",
+  "ref": "beta-glm53f-pro6000-63eb8e7a",
+  "commit": "63eb8e7a87fbf163a1476aa99e62d428a8fef51c",
+  "base": "kindlingai/gr8 v1.7.0 (8a8757c)",
+  "upstream_pr": "https://github.com/kindlingai/gr8/pull/691",
+  "pin": "image",
+  "image": "ghcr.io/bertholomus/gr8",
+  "image_digest": "sha256:e6e1727b686bbf5543bdc7718c3e79cf2a7a07e02e4ca1d73d1fbda79a530eef"
+ },
+ "default_config": "1gpu-bit201",
+ "configs": [
+  {
+   "id": "1gpu-bit201",
+   "label": "1 GPU · bit201 speed (default)",
+   "nodes": 1,
+   "decode": {
+    "code": 167.8,
+    "prose": 95.6,
+    "structured": 180.0
+   },
+   "decode_extra": {
+    "counting": 192.9
+   },
+   "prefill": [
+    {
+     "context": 8192,
+     "tps": 2848
+    },
+    {
+     "context": 32768,
+     "tps": 2828
+    },
+    {
+     "context": 131072,
+     "tps": 2670
+    }
+   ],
+   "concurrency": [
+    {
+     "streams": 1,
+     "aggregate_tps": 120.2
+    },
+    {
+     "streams": 2,
+     "aggregate_tps": 116.2
+    },
+    {
+     "streams": 4,
+     "aggregate_tps": 141.9
+    }
+   ],
+   "max_context": 1048576,
+   "kv_pool_tokens": 1048640,
+   "max_concurrent": 4,
+   "memory": "67.50 GiB VRAM + 6.00 GiB pinned host RAM (91.8% of expert slabs in VRAM)",
+   "quality": [
+    {
+     "name": "RealMark RIPAL (C=1/2/4)",
+     "value": "1,991.8 (C-) · 48/48 done · no transient errors"
+    },
+    {
+     "name": "gr8 bench checks",
+     "value": "needle 128K PASS (131,013 tokens) · count to 200 3/3 · 0 suspect chars"
+    },
+    {
+     "name": "gr8 smoketest",
+     "value": "14/14"
+    }
+   ],
+   "notes": "Measured 2026-11-29 12:18-1:16 AM PT on 1x RTX PRO 6000 Blackwell Max-Q (96 GB, sm_120a) from image ghcr.io/bertholomus/gr8@sha256:e6e1727b..., CAP=1048640, SESS=4, KV_FORMAT=int4, DFLASH=1, FLASH_CACHE=aligned. Two other GPUs in the same host ran other jobs; see docs/results/*.meta.txt for host load at each run. Sources: docs/results/bit201-*."
+  },
+  {
+   "id": "1gpu-k3",
+   "label": "1 GPU · K3 quality",
+   "nodes": 1,
+   "decode": {
+    "code": 51.7,
+    "prose": 45.0,
+    "structured": 54.2
+   },
+   "decode_extra": {
+    "counting": 55.6
+   },
+   "prefill": [
+    {
+     "context": 8192,
+     "tps": 1310
+    },
+    {
+     "context": 32768,
+     "tps": 1289
+    },
+    {
+     "context": 131072,
+     "tps": 1244
+    }
+   ],
+   "concurrency": [
+    {
+     "streams": 1,
+     "aggregate_tps": 50.1
+    },
+    {
+     "streams": 2,
+     "aggregate_tps": 42.8
+    },
+    {
+     "streams": 4,
+     "aggregate_tps": 45.1
+    }
+   ],
+   "max_context": 1048576,
+   "kv_pool_tokens": 1048640,
+   "max_concurrent": 4,
+   "memory": "67.50 GiB VRAM + 43.50 GiB pinned host RAM (60.8% of expert slabs in VRAM)",
+   "quality": [
+    {
+     "name": "gr8 bench checks",
+     "value": "needle 128K PASS (131,127 tokens) · count to 200 3/3 · 0 suspect chars"
+    },
+    {
+     "name": "gr8 smoketest",
+     "value": "14/14"
+    },
+    {
+     "name": "RealMark",
+     "value": "not run on this image"
+    }
+   ],
+   "notes": "Measured 2026-11-29 12:18-1:16 AM PT on 1x RTX PRO 6000 Blackwell Max-Q (96 GB, sm_120a) from image ghcr.io/bertholomus/gr8@sha256:e6e1727b..., CAP=1048640, SESS=4, KV_FORMAT=int4, DFLASH=1, FLASH_CACHE=aligned. Two other GPUs in the same host ran other jobs; see docs/results/*.meta.txt for host load at each run. The Hy4 lane on another GPU of the same host was at 100% at boot. Sources: docs/results/k3-*."
+  }
+ ],
+ "drafter": {
+  "repo": "incoai/GLM-5.3-Flash-DFlash2",
+  "commit": "6cc6c481eee930a5139619ed919f78726371adbc",
+  "license": "apache-2.0"
+ }
+}

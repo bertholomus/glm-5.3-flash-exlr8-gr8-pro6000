@@ -1,0 +1,16 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recipe checks
+        run: bash tests/test_recipe.sh
+      - name: Validate Docker Compose
+        run: cp .env.example .env && docker compose -f compose.yaml config >/dev/null

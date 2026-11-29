@@ -1,0 +1,20 @@
+glm-5.3-flash-exlr8-gr8-pro6000
+Copyright (c) 2026 KindlingAI and Bertholomus AI
+
+Recipe scripts, Docker Compose files and documentation in this repository are
+licensed under the MIT License (see LICENSE).
+
+Model: zai-org/GLM-5.3-Flash by Z.ai (MIT License).
+Weights downloaded by this recipe: kindlingai/glm-5.3-flash-exlr8-k2-k3-k4
+(KindlingAI exlr8 quantization of GLM-5.3-Flash), pinned to commit
+901ad084f0afd2400820504910d3e684133ce183.
+Drafter downloaded by this recipe (DFLASH=1): incoai/GLM-5.3-Flash-DFlash2 by
+Inco AI, pinned to commit 6cc6c481eee930a5139619ed919f78726371adbc
+(Apache License 2.0). The drafter is not redistributed here.
+
+Inference engine: kindlingai/gr8 (MIT License), https://github.com/kindlingai/gr8,
+with the 1x RTX PRO 6000 changes in https://github.com/kindlingai/gr8/pull/691,
+built by gr8's own CI on the bertholomus/gr8 fork.
+
+Built by KindlingAI: Matt Mastracci, Chuck, Steve and Bertholomus AI.
+Not affiliated with or endorsed by Z.ai, Inco AI or NVIDIA.
