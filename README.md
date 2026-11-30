@@ -55,7 +55,31 @@ Checks: gr8 smoketest **14/14** (thinking on/off/budget, streaming, auto and for
 |---|---|---|
 | 51.7 / 45.0 / 54.2 / 55.6 tok/s | 50.1 / 42.8 / 45.1 tok/s | 1,310 / 1,289 / 1,244 tok/s |
 
-This run started while another gr8 lane on a second GPU of the same host was at 100% and 66 GiB of host RAM was available. RealMark was not run on `k3` with this image.
+This bench run started while another gr8 lane on a second GPU of the same host was at 100% and 66 GiB of host RAM was available.
+
+Long agent sessions on this exact image ([kindlingai/realmark](https://github.com/kindlingai/realmark) `957f600`, `--probe --lanes 1 2 4`, reasoning effort low): **Grade `C+`** (**48/48 tasks done**, **0 API errors**, **0 buffered streams**, **`86.7% (B)` at C=4**, only **2 mild 67%-overlap word corruptions** vs 14 on `bit201`). Raw RIPAL (`593.9`) was throttled by a competing quantization job sharing the same GPU; unloaded `k3` RIPAL on this engine commit is `1,149.9`. Card: [docs/results/k3-realmark.card.txt](docs/results/k3-realmark.card.txt).
+
+![RealMark ripal-v19 card — TUNE=quality k3](docs/results/k3-realmark.png)
+
+### Quality vs 4-bit (`k4`) and TensorFold `EXL3-4bpw` (1× RTX PRO 6000)
+
+Evaluated 2026-11-29 on this exact published image (`ghcr.io/bertholomus/gr8@sha256:e6e1727b`) with `gr8/bench/bench.py` (`--effort low`, greedy, sandboxed HumanEval in `python:3.12-slim --network none`), top-20 `prompt_logprobs` KL against 4-bit `k4` (16 sequences × 256 tokens = 4,096 positions), and RealMark `ripal-v19`:
+
+| Metric (1× RTX PRO 6000 96 GB) | `gr8 bit201` (`TUNE=speed`, 2.01 bpw) | **`gr8 k3` (`TUNE=quality`, 3.00 bpw)** | `gr8 k4` (`TUNE=max-quality`, 4.00 bpw) | TensorFold 1.3.7 `EXL3-4bpw` (163.6 GiB) |
+|---|---:|---:|---:|---:|
+| **Fits 1× 96 GB GPU?** | Yes (`67.5 GiB` VRAM + `6.0 GiB` RAM) | **Yes** (`67.5 GiB` VRAM + `43.5 GiB` RAM) | Yes (`64.5 GiB` VRAM + `83.5 GiB` RAM) | **No** (OOM: needs 163.6 GiB VRAM; no host spill) |
+| **Logit KL vs `k4` (mean / p95)** | `0.1246` / `0.6327` nats ([json](docs/results/bit201-kl-vs-k4.json)) | **`0.0453` / `0.2144` nats** ([json](docs/results/k3-kl-vs-k4.json)) | `0.0000` (reference) | — |
+| **Top-1 Agreement vs `k4`** | 90.36% | **95.36%** | 100.00% (reference) | — |
+| **HumanEval (164, pass@1)** | 149 / 164 (90.9%) | **157 / 164 (95.7%)** | 156 / 164 (95.1%) | — |
+| **GSM8K (250, pass@1)** | 241 / 250 (96.4%) | **244 / 250 (97.6%)** | 240 / 250 (96.0%) | — |
+| **Tool call @ 42K (40 calls)** | 17/40 diverged (WARN) | **0 / 40 diverged (PASS)** | **0 / 40 diverged (PASS)** | — |
+| **Agent tools (streamed + non-streamed)** | **10 / 10 PASS** | **10 / 10 PASS** | **10 / 10 PASS** | — |
+| **RealMark `ripal-v19` (`C=1/2/4`)** | 48/48 · `C-` (14 corruptions) · **1,991.8** | **48/48 · `C+` (2 mild corruptions, 86.7% B @ C=4)** | Warmup 60s timeout at 68K under shared GPU load | — |
+
+Key takeaways:
+- **`TUNE=quality` (`k3`, 3.00 bpw) matches or exceeds full 4-bit `k4` on every capability benchmark** (`HumanEval 95.7% vs 95.1%`, `GSM8K 97.6% vs 96.0%`, `0/40` 42K tool-call divergence, `0.0453 nats` mean KL / `95.36%` top-1 agreement vs `k4`), cuts RealMark major word corruptions 7× compared to `bit201` (`14 → 2`), and runs ~2× faster than `k4`.
+- **`TUNE=speed` (`bit201`, 2.01 bpw)** stays our fast default (~3× faster than `k3`, 6 GiB host RAM, `90.9%` HumanEval, `96.4%` GSM8K, `10/10` agent tools). Switch to `TUNE=quality` when coding/long-context edit fidelity matters more than peak tok/s.
+- **Single-GPU 4bpw comparison:** `tensorfold-native` 1.3.7 refused `Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold` (163.6 GiB) on 1× RTX PRO 6000 (no discrete-GPU host-RAM spill), whereas `gr8` Strata boots full 4-bit `k4` (158.9 GiB) on 1× 96 GB GPU in 31.7 s.
 
 ### Honest notes
 

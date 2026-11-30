@@ -29,7 +29,7 @@
  "configs": [
   {
    "id": "1gpu-bit201",
-   "label": "1 GPU · bit201 speed (default)",
+   "label": "1 GPU \u00b7 bit201 speed (default)",
    "nodes": 1,
    "decode": {
     "code": 167.8,
@@ -74,22 +74,22 @@
    "quality": [
     {
      "name": "RealMark RIPAL (C=1/2/4)",
-     "value": "1,991.8 (C-) · 48/48 done · no transient errors"
+     "value": "1,991.8 (C-) \u00b7 48/48 done \u00b7 14 corruptions \u00b7 0 errors"
+    },
+    {
+     "name": "Quality vs 4-bit k4",
+     "value": "HumanEval 90.9% \u00b7 GSM8K 96.4% \u00b7 agent_tools 10/10 \u00b7 KL 0.125 nats (90.4% top-1)"
     },
     {
      "name": "gr8 bench checks",
-     "value": "needle 128K PASS (131,013 tokens) · count to 200 3/3 · 0 suspect chars"
-    },
-    {
-     "name": "gr8 smoketest",
-     "value": "14/14"
+     "value": "needle 128K PASS (131,013 tok) \u00b7 count 3/3 \u00b7 14/14 smoke"
     }
    ],
    "notes": "Measured 2026-11-29 12:18-1:16 AM PT on 1x RTX PRO 6000 Blackwell Max-Q (96 GB, sm_120a) from image ghcr.io/bertholomus/gr8@sha256:e6e1727b..., CAP=1048640, SESS=4, KV_FORMAT=int4, DFLASH=1, FLASH_CACHE=aligned. Two other GPUs in the same host ran other jobs; see docs/results/*.meta.txt for host load at each run. Sources: docs/results/bit201-*."
   },
   {
    "id": "1gpu-k3",
-   "label": "1 GPU · K3 quality",
+   "label": "1 GPU \u00b7 K3 quality",
    "nodes": 1,
    "decode": {
     "code": 51.7,
@@ -133,16 +133,16 @@
    "memory": "67.50 GiB VRAM + 43.50 GiB pinned host RAM (60.8% of expert slabs in VRAM)",
    "quality": [
     {
+     "name": "RealMark RIPAL (C=1/2/4)",
+     "value": "593.9 (C+, shared GPU) \u00b7 48/48 done \u00b7 2 mild corruptions \u00b7 86.7% B at C=4"
+    },
+    {
+     "name": "Quality vs 4-bit k4",
+     "value": "HumanEval 95.7% \u00b7 GSM8K 97.6% \u00b7 42K toolcall 0/40 \u00b7 agent_tools 10/10 \u00b7 KL 0.045 nats (95.4% top-1)"
+    },
+    {
      "name": "gr8 bench checks",
-     "value": "needle 128K PASS (131,127 tokens) · count to 200 3/3 · 0 suspect chars"
-    },
-    {
-     "name": "gr8 smoketest",
-     "value": "14/14"
-    },
-    {
-     "name": "RealMark",
-     "value": "not run on this image"
+     "value": "needle 128K PASS (131,127 tok) \u00b7 count 3/3 \u00b7 14/14 smoke"
     }
    ],
    "notes": "Measured 2026-11-29 12:18-1:16 AM PT on 1x RTX PRO 6000 Blackwell Max-Q (96 GB, sm_120a) from image ghcr.io/bertholomus/gr8@sha256:e6e1727b..., CAP=1048640, SESS=4, KV_FORMAT=int4, DFLASH=1, FLASH_CACHE=aligned. Two other GPUs in the same host ran other jobs; see docs/results/*.meta.txt for host load at each run. The Hy4 lane on another GPU of the same host was at 100% at boot. Sources: docs/results/k3-*."
