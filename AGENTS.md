@@ -8,32 +8,37 @@ This recipe runs our pinned public `gr8` `linux/amd64` image
 (`ghcr.io/bertholomus/gr8@sha256:e6e1727b686bbf5543bdc7718c3e79cf2a7a07e02e4ca1d73d1fbda79a530eef`, built from
 [bertholomus/gr8](https://github.com/bertholomus/gr8) tag `beta-glm53f-pro6000-63eb8e7a`, offered upstream in
 [kindlingai/gr8#691](https://github.com/kindlingai/gr8/pull/691)) with read-only mounts for `entrypoint.sh`, `knobs.sh`,
-`bin/gr8`, `hot_experts_glm53f.txt`, and `kv-store.yaml`. Nothing is built locally.
+`bin/gr8`, `hot_experts_glm53f.txt`, `manifests/`, and `kv-store.yaml`. Nothing is built locally.
 
 ## 1. Check the box
 
 - One NVIDIA RTX PRO 6000 Blackwell GPU (96 GB GDDR7, `sm_120a`); PCIe Gen5 x16 recommended.
 - Host RAM:
-  - `TUNE=speed` (`bit201`, default): at least **32 GB** system RAM (~6.0 GiB pinned host slabs).
-  - `TUNE=quality` (`k3`): at least **96 GB** system RAM (~43.5 GiB pinned host slabs).
-  - `TUNE=max-quality` (`k4`): at least **128 GB** system RAM (~77.5 GiB pinned host slabs, not measured on this image).
+  - `TUNE=speed` (`bit201-k4sh`, default): at least **32 GB** system RAM (~6.3 GiB pinned host slabs).
+  - `TUNE=balanced` (`bit218-hot1500`): at least **64 GB** system RAM (~15.8 GiB pinned host slabs).
+  - `TUNE=quality` (`k3-k4sh`): at least **96 GB** system RAM (~43.6 GiB pinned host slabs).
+  - `TUNE=max-quality` (`k4`): at least **128 GB** system RAM (~83.5 GiB pinned host slabs).
 - Docker and the NVIDIA Container Toolkit are installed: `docker info | grep -i nvidia` shows the `nvidia` runtime.
-- Free disk on fast local NVMe: ~88 GB for `bit201` (more for `k3`) plus up to 64 GB for the prompt cache (`kv-store.yaml`).
+- Free disk on fast local NVMe: ~88 GB for `bit201-k4sh` (~98 GB for `bit218-hot1500`, ~126 GB for `k3-k4sh`) plus up
+  to 64 GB for the prompt cache (`kv-store.yaml`).
 - Hugging Face is reachable: `curl -sI https://huggingface.co` answers (unless booting from a local `MODEL_DIR`).
+  `gr8`'s byte-range fetcher automatically fetches the exact K2/K3/K4 expert halves named by the bundled manifest.
 - On multi-GPU hosts, pin a single GPU by replacing `count: all` in `compose.yaml` with `device_ids: ["<idx>"]` (or
   add a local `compose.override.yaml`).
 
 ## 2. Write .env and pick settings
 
-Copy `.env.example` to `.env`. It is ready to boot `TUNE=speed` (`bit201`, 1M context, 4 sessions) as-is.
+Copy `.env.example` to `.env`. It is ready to boot `TUNE=speed` (`bit201-k4sh`, 1M context, 4 sessions) as-is.
 
-| `TUNE` | what `knobs.sh` sets | measured VRAM + pinned RAM | tradeoff |
+| `TUNE` | what `knobs.sh` sets | VRAM + pinned RAM | tradeoff |
 |---|---|---|---|
-| `speed` (default) | `VARIANT=bit201` | 67.5 GiB VRAM + 6.0 GiB RAM (91.8% VRAM) | 96–193 tok/s single stream, 2.7–2.8K prefill, RealMark RIPAL 1,991.8 (C-) |
-| `quality` | `VARIANT=k3` | 67.5 GiB VRAM + 43.5 GiB RAM (60.8% VRAM) | Full 3-bit K3 routed experts, 45–56 tok/s single stream, 1.2–1.3K prefill |
-| `max-quality` | `VARIANT=k4` | ~69 GiB VRAM + ~77.5 GiB RAM | Full 4-bit K4 routed experts (requires ≥ 128 GB RAM; unmeasured on this image) |
+| `speed` (default) | `manifests/exlr8-manifest-bit201-k4sh.json` | ~67.5 GiB VRAM + ~6.3 GiB RAM (~91.5% VRAM) | Same speed as `bit201` (96–193 tok/s, 2.7–2.8K prefill) + shared K4: HumanEval 93.3%, 42K toolcall 0/40, RealMark `C+` |
+| `balanced` | `manifests/exlr8-manifest-bit218-hot1500.json` | ~67.5 GiB VRAM + ~15.8 GiB RAM (~81% VRAM) | Shared K4 + spine/hot-1500 K3: KL 0.0888 (-28.7%), HumanEval 93.9%, GSM8K 97.2%, RealMark `C+` (0 severe corruptions) |
+| `quality` | `manifests/exlr8-manifest-k3-k4sh.json` | ~67.5 GiB VRAM + ~43.6 GiB RAM (~60.7% VRAM) | Full 3-bit K3 routed + shared K4: KL 0.0391 vs `k4` (95.3% top-1), 45–56 tok/s single stream |
+| `max-quality` | `VARIANT=k4` | ~64.5–67.5 GiB VRAM + ~80–84 GiB RAM | Full 4-bit K4 reference (requires ≥ 128 GB RAM) |
 
-An explicit `VARIANT=` in `.env` always overrides `TUNE`.
+An explicit `VARIANT=` in `.env` always overrides `TUNE` (both bundled names like `bit201-k4sh` and stock Hugging Face
+manifests like `bit201` or `k3` work directly).
 
 ## 3. Boot
 
@@ -81,4 +86,4 @@ docker compose down
 
 - Run `bash tests/test_recipe.sh` and `cp .env.example .env && docker compose -f compose.yaml config >/dev/null` before committing.
 - Never add a `Dockerfile`, local engine build, or private host paths/IPs.
-- Keep `README.md`, `kindling.json`, `docs/card.png`, and `compose.yaml` in agreement on the exact image digest and measured numbers.
+- Keep `README.md`, `kindling.json`, `docs/card.png`, `manifests/`, and `compose.yaml` in agreement on the exact image digest and measured numbers.

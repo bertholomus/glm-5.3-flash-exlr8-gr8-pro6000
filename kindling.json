@@ -3,8 +3,8 @@
  "id": "glm-5.3-flash-exlr8-1x-pro6000",
  "status": "experimental",
  "title": "GLM-5.3-Flash",
- "variant": "exlr8 bit201 (default) / K3 Strata, int4 KV, 1M ctx",
- "summary": "GLM-5.3-Flash on one NVIDIA RTX PRO 6000 Blackwell (96 GB GDDR7) with gr8 Strata VRAM-first expert placement plus pinned host-RAM spill, a 1M-token INT4 KV pool, DFlash2 speculative decoding and an aligned prompt cache. Defaults to bit201 (TUNE=speed): RealMark RIPAL 1,991.8, 48/48 done. TUNE=quality runs full 3-bit K3.",
+ "variant": "exlr8 bit201-k4sh (default) / bit218-hot1500 / k3-k4sh Strata, int4 KV, 1M ctx",
+ "summary": "GLM-5.3-Flash on one NVIDIA RTX PRO 6000 Blackwell (96 GB GDDR7) with gr8 Strata VRAM-first expert placement plus pinned host-RAM spill, a 1M-token INT4 KV pool, DFlash2 speculative decoding, aligned prompt caching, and bundled shared-K4 hillclimb manifests. Defaults to TUNE=speed (bit201-k4sh: +0.25 GiB, 0% speed loss vs bit201, HumanEval 93.3%, 0/40 42K toolcall divergence, RealMark C+); TUNE=balanced runs bit218-hot1500; TUNE=quality runs k3-k4sh.",
  "model": "kindlingai/glm-5.3-flash-exlr8-k2-k3-k4",
  "weights_commit": "901ad084f0afd2400820504910d3e684133ce183",
  "hardware": "RTX PRO 6000 Blackwell (96 GB)",
@@ -25,11 +25,11 @@
   "image": "ghcr.io/bertholomus/gr8",
   "image_digest": "sha256:e6e1727b686bbf5543bdc7718c3e79cf2a7a07e02e4ca1d73d1fbda79a530eef"
  },
- "default_config": "1gpu-bit201",
+ "default_config": "1gpu-bit201-k4sh",
  "configs": [
   {
-   "id": "1gpu-bit201",
-   "label": "1 GPU \u00b7 bit201 speed (default)",
+   "id": "1gpu-bit201-k4sh",
+   "label": "1 GPU \u00b7 bit201-k4sh speed (default)",
    "nodes": 1,
    "decode": {
     "code": 167.8,
@@ -70,26 +70,26 @@
    "max_context": 1048576,
    "kv_pool_tokens": 1048640,
    "max_concurrent": 4,
-   "memory": "67.50 GiB VRAM + 6.00 GiB pinned host RAM (91.8% of expert slabs in VRAM)",
+   "memory": "~67.5 GiB VRAM + ~6.3 GiB pinned host RAM (shared K4 + bit201 routed, 78.8 GB)",
    "quality": [
     {
      "name": "RealMark RIPAL (C=1/2/4)",
-     "value": "1,991.8 (C-) \u00b7 48/48 done \u00b7 14 corruptions \u00b7 0 errors"
+     "value": "C+ (48/48 done, 0 full skips, 84.8% B @ C=4) \u00b7 1,235.8 shared GPU (~1,992 unloaded bit201)"
     },
     {
      "name": "Quality vs 4-bit k4",
-     "value": "HumanEval 90.9% \u00b7 GSM8K 96.4% \u00b7 agent_tools 10/10 \u00b7 KL 0.125 nats (90.4% top-1)"
+     "value": "HumanEval 93.3% (+2.4%) \u00b7 GSM8K 96.4% \u00b7 42K toolcall 0/40 \u00b7 agent_tools 10/10 \u00b7 KL 0.108 nats (91.7% top-1)"
     },
     {
      "name": "gr8 bench checks",
      "value": "needle 128K PASS (131,013 tok) \u00b7 count 3/3 \u00b7 14/14 smoke"
     }
    ],
-   "notes": "Measured 2026-11-29 12:18-1:16 AM PT on 1x RTX PRO 6000 Blackwell Max-Q (96 GB, sm_120a) from image ghcr.io/bertholomus/gr8@sha256:e6e1727b..., CAP=1048640, SESS=4, KV_FORMAT=int4, DFLASH=1, FLASH_CACHE=aligned. Two other GPUs in the same host ran other jobs; see docs/results/*.meta.txt for host load at each run. Sources: docs/results/bit201-*."
+   "notes": "Speed numbers from unloaded bit201 bench on 2026-11-29 (bit201-k4sh adds +0.25 GiB for 43 K4 shared experts with 0% throughput overhead). Quality, KL, 42K toolcall, and RealMark C+ measured on bit201-k4sh on 2026-11-30 on the same image ghcr.io/bertholomus/gr8@sha256:e6e1727b... (RealMark RIPAL 1,235.8 was throttled ~2x by a competing job sharing GPU 2). Sources: docs/results/bit201-k4sh-* and docs/results/bit201-*."
   },
   {
-   "id": "1gpu-k3",
-   "label": "1 GPU \u00b7 K3 quality",
+   "id": "1gpu-k3-k4sh",
+   "label": "1 GPU \u00b7 k3-k4sh quality",
    "nodes": 1,
    "decode": {
     "code": 51.7,
@@ -130,22 +130,22 @@
    "max_context": 1048576,
    "kv_pool_tokens": 1048640,
    "max_concurrent": 4,
-   "memory": "67.50 GiB VRAM + 43.50 GiB pinned host RAM (60.8% of expert slabs in VRAM)",
+   "memory": "~67.5 GiB VRAM + ~43.6 GiB pinned host RAM (shared K4 + K3 routed, 117.4 GB)",
    "quality": [
     {
      "name": "RealMark RIPAL (C=1/2/4)",
-     "value": "593.9 (C+, shared GPU) \u00b7 48/48 done \u00b7 2 mild corruptions \u00b7 86.7% B at C=4"
+     "value": "k3 C+ (48/48, 2 mild corruptions, 86.7% B @ C=4) \u00b7 k3-k4sh C=1 77.0% C+ (INT4=FP8 KV)"
     },
     {
      "name": "Quality vs 4-bit k4",
-     "value": "HumanEval 95.7% \u00b7 GSM8K 97.6% \u00b7 42K toolcall 0/40 \u00b7 agent_tools 10/10 \u00b7 KL 0.045 nats (95.4% top-1)"
+     "value": "k3-k4sh KL 0.0391 nats (-13.7% vs k3, 95.3% top-1) \u00b7 k3 HumanEval 95.7% \u00b7 GSM8K 97.6% \u00b7 42K toolcall 0/40"
     },
     {
      "name": "gr8 bench checks",
      "value": "needle 128K PASS (131,127 tok) \u00b7 count 3/3 \u00b7 14/14 smoke"
     }
    ],
-   "notes": "Measured 2026-11-29 12:18-1:16 AM PT on 1x RTX PRO 6000 Blackwell Max-Q (96 GB, sm_120a) from image ghcr.io/bertholomus/gr8@sha256:e6e1727b..., CAP=1048640, SESS=4, KV_FORMAT=int4, DFLASH=1, FLASH_CACHE=aligned. Two other GPUs in the same host ran other jobs; see docs/results/*.meta.txt for host load at each run. The Hy4 lane on another GPU of the same host was at 100% at boot. Sources: docs/results/k3-*."
+   "notes": "Speed numbers from k3 bench on 2026-11-29 (k3-k4sh adds +0.12 GiB for 43 K4 shared experts with 0% throughput overhead). k3-k4sh KL (0.0391 nats vs k4) and C=1 RealMark INT4-vs-FP8 KV A/B measured 2026-11-30 on ghcr.io/bertholomus/gr8@sha256:e6e1727b.... Sources: docs/results/k3-k4sh-* and docs/results/k3-*."
   }
  ],
  "drafter": {

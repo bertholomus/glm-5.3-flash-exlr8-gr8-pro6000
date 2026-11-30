@@ -39,7 +39,7 @@ services:
               count: all
               capabilities: [gpu]
     ulimits:
-      # Pinned host RAM for Strata cold routed-expert slabs (measured 43.5 GiB for K3 and 6.0 GiB for bit201; ~77.5 GiB for K4, not measured on this image).
+      # Pinned host RAM for Strata cold routed-expert slabs (~6.3 GiB speed / ~15.8 GiB balanced / ~43.6 GiB quality / ~83.5 GiB max-quality).
       memlock: -1
       # Never dump core: the engine maps >100 GiB of host and GPU memory.
       core: 0
@@ -61,6 +61,7 @@ services:
       - ./knobs.sh:/opt/glm53f-pro6000/knobs.sh:ro
       - ./bin/gr8:/opt/glm53f-pro6000/bin/gr8:ro
       - ./hot_experts_glm53f.txt:/opt/glm53f-pro6000/hot_experts_glm53f.txt:ro
+      - ./manifests:/opt/glm53f-pro6000/manifests:ro
       - ./kv-store.yaml:/etc/gr8/kv-store.yaml:ro
     healthcheck:
       test: ["CMD", "/opt/glm53f-pro6000/bin/gr8", "glm53f", "health"]
