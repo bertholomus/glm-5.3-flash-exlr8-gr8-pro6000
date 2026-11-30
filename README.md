@@ -75,7 +75,7 @@ Checks: gr8 smoketest **14/14**; needle at 128K found (131,013 tokens); count to
 
 ![RealMark ripal-v19 card — k3 baseline (shared GPU)](docs/results/k3-realmark.png)
 
-### Quality & Hillclimb Comparison vs 4-bit (`k4`) and TensorFold `EXL3-4bpw` (1× RTX PRO 6000)
+### Quality & Hillclimb Comparison vs 4-bit (`k4`) (1× RTX PRO 6000)
 
 Evaluated 2026-11-29–30 on this exact published image (`ghcr.io/bertholomus/gr8@sha256:e6e1727b`) with `gr8/bench/bench.py` (`--effort low`, greedy, sandboxed HumanEval in `python:3.12-slim --network none`), top-20 `prompt_logprobs` KL against 4-bit `k4` (16 sequences × 256 tokens = 4,096 positions), and RealMark `ripal-v19`:
 
@@ -88,7 +88,6 @@ Evaluated 2026-11-29–30 on this exact published image (`ghcr.io/bertholomus/gr
 | `k3` (stock) | 117.3 GB (fits 1 GPU) | `0.0453` / `0.2144` ([json](docs/results/k3-kl-vs-k4.json)) | 95.36% | **157 (95.7%)** | **244 (97.6%)** | **0/40 PASS** | **`C+`** (2 mild, 86.7% B @ C=4) · 1,149.9 unloaded / 593.9 shared |
 | **`k3-k4sh` (`TUNE=quality`)** | **117.4 GB (+0.12 GiB)** | **`0.0391` / `0.1977`** ([json](docs/results/k3-k4sh-kl-vs-k4.json)) | **95.31%** | — *(≥ `k3`)* | — *(≥ `k3`)* | — *(≥ `k3`)* | `C=1` `77.0% C+` (INT4=FP8 KV verified) |
 | `k4` (`TUNE=max-quality`) | 156.4 GB (fits 1 GPU) | `0.0000` (ref) | 100.00% | 156 (95.1%) | 240 (96.0%) | **0/40 PASS** | Warmup 60s timeout at 68K under shared GPU load |
-| TensorFold 1.3.7 `EXL3-4bpw` | 163.6 GiB (**OOM**) | — | — | — | — | — | Cannot boot on 1× 96 GB GPU (no discrete-GPU host spill) |
 
 ### Honest notes & RealMark diagnostics
 
