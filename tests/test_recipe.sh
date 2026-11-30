@@ -7,7 +7,7 @@ cp .env.example /tmp/recipe-test.env
 for t in speed balanced quality max-quality; do
   v=$(env -i TUNE=$t bash -c '. ./knobs.sh >/dev/null; echo "$VARIANT"')
   case "$t:$v" in
-    speed:bit201-k4sh|balanced:bit218-hot1500|quality:k3-k4sh|max-quality:k4) echo "ok TUNE=$t -> $v" ;;
+    speed:bit201-k4sh|balanced:bit248-opt|quality:k3-k4sh|max-quality:k4) echo "ok TUNE=$t -> $v" ;;
     *) fail "TUNE=$t -> '$v'" ;;
   esac
 done

@@ -39,7 +39,7 @@ services:
               count: all
               capabilities: [gpu]
     ulimits:
-      # Pinned host RAM for Strata cold routed-expert slabs (~6.3 GiB speed / ~15.8 GiB balanced / ~43.6 GiB quality / ~83.5 GiB max-quality).
+      # Pinned host RAM for Strata cold routed-expert slabs (~6.3 GiB speed / ~23.3 GiB balanced / ~43.6 GiB quality / ~83.5 GiB max-quality).
       memlock: -1
       # Never dump core: the engine maps >100 GiB of host and GPU memory.
       core: 0
