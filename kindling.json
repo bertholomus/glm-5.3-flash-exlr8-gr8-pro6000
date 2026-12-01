@@ -4,7 +4,7 @@
  "status": "experimental",
  "title": "GLM-5.3-Flash",
  "variant": "exlr8 bit201-k4sh (default) / bit248-opt / k3-k4sh Strata, int4 KV, 1M ctx",
- "summary": "GLM-5.3-Flash on one NVIDIA RTX PRO 6000 Blackwell (96 GB GDDR7) with gr8 Strata VRAM-first expert placement plus pinned host-RAM spill, a 1M-token INT4 KV pool, DFlash2 speculative decoding, aligned prompt caching, and bundled KL-optimized shared-K4 manifests. Defaults to TUNE=speed (bit201-k4sh: +0.25 GiB, 0% speed loss vs bit201, HumanEval 93.3%, 0/40 42K toolcall, RealMark C+); TUNE=balanced runs bit248-opt (KL 0.0597, HumanEval 96.3%, GSM8K 96.8%, 0/40 toolcall, 10/10 agent_tools); TUNE=quality runs k3-k4sh.",
+ "summary": "GLM-5.3-Flash on one NVIDIA RTX PRO 6000 Blackwell (96 GB GDDR7) with gr8 Strata VRAM-first expert placement plus pinned host-RAM spill, a 1M-token INT4 KV pool, DFlash2 speculative decoding, aligned prompt caching, and bundled KL-optimized shared-K4 manifests. Defaults to TUNE=speed (bit201-k4sh: 91.5% VRAM, 162.8-186.1 tok/s, HumanEval 93.3%, 0/40 42K toolcall, RealMark 2,080.8 B); TUNE=balanced runs bit248-opt (74.4% VRAM, 85.8-90.0 tok/s, KL 0.0597, HumanEval 96.3%, GSM8K 96.8%, RealMark 1,535.1 C); TUNE=quality runs k3-k4sh (60.7% VRAM, KL 0.0391, RealMark 1,082.2 C).",
  "model": "kindlingai/glm-5.3-flash-exlr8-k2-k3-k4",
  "weights_commit": "901ad084f0afd2400820504910d3e684133ce183",
  "hardware": "RTX PRO 6000 Blackwell (96 GB)",
@@ -32,85 +32,145 @@
    "label": "1 GPU \u00b7 bit201-k4sh speed (default)",
    "nodes": 1,
    "decode": {
-    "code": 167.8,
-    "prose": 95.6,
-    "structured": 180.0
+    "code": 162.8,
+    "prose": 90.7,
+    "structured": 177.3
    },
    "decode_extra": {
-    "counting": 192.9
+    "counting": 186.1
    },
    "prefill": [
     {
      "context": 8192,
-     "tps": 2848
+     "tps": 2879
     },
     {
      "context": 32768,
-     "tps": 2828
+     "tps": 2769
     },
     {
      "context": 131072,
-     "tps": 2670
+     "tps": 2639
     }
    ],
    "concurrency": [
     {
      "streams": 1,
-     "aggregate_tps": 120.2
+     "aggregate_tps": 116.9
     },
     {
      "streams": 2,
-     "aggregate_tps": 116.2
+     "aggregate_tps": 124.8
     },
     {
      "streams": 4,
-     "aggregate_tps": 141.9
+     "aggregate_tps": 145.1
     }
    ],
    "max_context": 1048576,
    "kv_pool_tokens": 1048640,
    "max_concurrent": 4,
-   "memory": "~67.5 GiB VRAM + ~6.3 GiB pinned host RAM (shared K4 + bit201 routed, 78.8 GB)",
+   "memory": "67.5 GiB VRAM + 6.25 GiB pinned host RAM (91.5% VRAM, 78.8 GB experts)",
    "quality": [
     {
      "name": "RealMark RIPAL (C=1/2/4)",
-     "value": "C+ (48/48 done, 0 full skips, 84.8% B @ C=4) \u00b7 1,235.8 shared GPU (~1,992 unloaded bit201)"
+     "value": "2,080.8 B (48/48 done \u00b7 C=1 79.5% C+, C=2 84.0% B, C=4 86.4% B)"
     },
     {
      "name": "Quality vs 4-bit k4",
-     "value": "HumanEval 93.3% (+2.4%) \u00b7 GSM8K 96.4% \u00b7 42K toolcall 0/40 \u00b7 agent_tools 10/10 \u00b7 KL 0.108 nats (91.7% top-1)"
+     "value": "HumanEval 93.3% (+2.4%) \u00b7 GSM8K 96.4% \u00b7 42K toolcall 0/40 \u00b7 agent_tools 10/10 \u00b7 KL 0.1083 nats (91.72% top-1)"
     },
     {
      "name": "Needle recall",
-     "value": "found at 128K (131,013 tok) \u00b7 count 3/3 \u00b7 14/14 smoke"
+     "value": "found at 128K (130,895 tok) \u00b7 count 3/3 \u00b7 14/14 smoke"
     }
    ],
-   "notes": "Speed numbers from unloaded bit201 bench on 2026-11-29 (bit201-k4sh adds +0.25 GiB for 43 K4 shared experts with 0% throughput overhead). Quality, KL, 42K toolcall, and RealMark C+ measured on bit201-k4sh on 2026-11-30 on the same image ghcr.io/bertholomus/gr8@sha256:e6e1727b... (RealMark RIPAL 1,235.8 was throttled ~2x by a competing job sharing GPU 2). Sources: docs/results/bit201-k4sh-* and docs/results/bit201-*."
+   "notes": "Measured unloaded on 2026-11-30 on 1x RTX PRO 6000 Blackwell (96 GB) from pinned image ghcr.io/bertholomus/gr8@sha256:e6e1727b... (CAP=1048640, SESS=4, KV_FORMAT=int4, DFLASH=1, GR8_PTAB_VRAM_RESERVE_MIB=19456). Sources: docs/results/bit201-k4sh-*."
+  },
+  {
+   "id": "1gpu-bit248-opt",
+   "label": "1 GPU \u00b7 bit248-opt balanced",
+   "nodes": 1,
+   "decode": {
+    "code": 85.8,
+    "prose": 67.2,
+    "structured": 87.7
+   },
+   "decode_extra": {
+    "counting": 90.0
+   },
+   "prefill": [
+    {
+     "context": 8192,
+     "tps": 1956
+    },
+    {
+     "context": 32768,
+     "tps": 1825
+    },
+    {
+     "context": 131072,
+     "tps": 1712
+    }
+   ],
+   "concurrency": [
+    {
+     "streams": 1,
+     "aggregate_tps": 80.0
+    },
+    {
+     "streams": 2,
+     "aggregate_tps": 69.2
+    },
+    {
+     "streams": 4,
+     "aggregate_tps": 77.0
+    }
+   ],
+   "max_context": 1048576,
+   "kv_pool_tokens": 1048640,
+   "max_concurrent": 4,
+   "memory": "67.5 GiB VRAM + 23.25 GiB pinned host RAM (74.4% VRAM, 96.5 GB experts)",
+   "quality": [
+    {
+     "name": "RealMark RIPAL (C=1/2/4)",
+     "value": "1,535.1 C (48/48 done \u00b7 C=1 72.4% C-, C=2 68.3% D+, C=4 86.8% B)"
+    },
+    {
+     "name": "Quality vs 4-bit k4",
+     "value": "HumanEval 96.3% (> k4) \u00b7 GSM8K 96.8% (> k4) \u00b7 42K toolcall 0/40 \u00b7 agent_tools 10/10 \u00b7 KL 0.0597 nats (94.17% top-1)"
+    },
+    {
+     "name": "Needle recall",
+     "value": "found at 128K (131,374 tok) \u00b7 count 3/3 \u00b7 14/14 smoke"
+    }
+   ],
+   "notes": "Measured unloaded on 2026-11-30 on 1x RTX PRO 6000 Blackwell (96 GB) from pinned image ghcr.io/bertholomus/gr8@sha256:e6e1727b... (CAP=1048640, SESS=4, KV_FORMAT=int4, DFLASH=1, GR8_PTAB_VRAM_RESERVE_MIB=19456). Sources: docs/results/bit248-opt-*."
   },
   {
    "id": "1gpu-k3-k4sh",
    "label": "1 GPU \u00b7 k3-k4sh quality",
    "nodes": 1,
    "decode": {
-    "code": 51.7,
-    "prose": 45.0,
-    "structured": 54.2
+    "code": 50.3,
+    "prose": 45.2,
+    "structured": 54.1
    },
    "decode_extra": {
-    "counting": 55.6
+    "counting": 55.1
    },
    "prefill": [
     {
      "context": 8192,
-     "tps": 1310
+     "tps": 1297
     },
     {
      "context": 32768,
-     "tps": 1289
+     "tps": 1294
     },
     {
      "context": 131072,
-     "tps": 1244
+     "tps": 1251
     }
    ],
    "concurrency": [
@@ -120,7 +180,7 @@
     },
     {
      "streams": 2,
-     "aggregate_tps": 42.8
+     "aggregate_tps": 44.4
     },
     {
      "streams": 4,
@@ -130,22 +190,22 @@
    "max_context": 1048576,
    "kv_pool_tokens": 1048640,
    "max_concurrent": 4,
-   "memory": "~67.5 GiB VRAM + ~43.6 GiB pinned host RAM (shared K4 + K3 routed, 117.4 GB)",
+   "memory": "67.5 GiB VRAM + 43.75 GiB pinned host RAM (60.7% VRAM, 117.4 GB experts)",
    "quality": [
     {
      "name": "RealMark RIPAL (C=1/2/4)",
-     "value": "k3 C+ (48/48, 2 mild corruptions, 86.7% B @ C=4) \u00b7 k3-k4sh C=1 77.0% C+ (INT4=FP8 KV)"
+     "value": "1,082.2 C (48/48 done \u00b7 C=1 74.9% C, C=2 70.5% C-, C=4 84.4% B \u00b7 0 C=4 corruptions)"
     },
     {
      "name": "Quality vs 4-bit k4",
-     "value": "k3-k4sh KL 0.0391 nats (-13.7% vs k3, 95.3% top-1) \u00b7 k3 HumanEval 95.7% \u00b7 GSM8K 97.6% \u00b7 42K toolcall 0/40"
+     "value": "KL 0.0391 nats (-13.7% vs k3, 95.31% top-1) \u00b7 k3 HumanEval 95.7% \u00b7 GSM8K 97.6% \u00b7 42K toolcall 0/40"
     },
     {
      "name": "Needle recall",
-     "value": "found at 128K (131,127 tok) \u00b7 count 3/3 \u00b7 14/14 smoke"
+     "value": "found at 128K (131,315 tok) \u00b7 count 3/3 \u00b7 14/14 smoke"
     }
    ],
-   "notes": "Speed numbers from k3 bench on 2026-11-29 (k3-k4sh adds +0.12 GiB for 43 K4 shared experts with 0% throughput overhead). k3-k4sh KL (0.0391 nats vs k4) and C=1 RealMark INT4-vs-FP8 KV A/B measured 2026-11-30 on ghcr.io/bertholomus/gr8@sha256:e6e1727b.... Sources: docs/results/k3-k4sh-* and docs/results/k3-*."
+   "notes": "Measured unloaded on 2026-11-30/12-01 on 1x RTX PRO 6000 Blackwell (96 GB) from pinned image ghcr.io/bertholomus/gr8@sha256:e6e1727b... (CAP=1048640, SESS=4, KV_FORMAT=int4, DFLASH=1, GR8_PTAB_VRAM_RESERVE_MIB=19456). Sources: docs/results/k3-k4sh-*."
   }
  ],
  "drafter": {

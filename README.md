@@ -15,86 +15,103 @@ If you are an agent booting this for someone, read [AGENTS.md](AGENTS.md) first,
 
 ## Results
 
-Measured 2026-11-29 and 2026-11-30 on 1× RTX PRO 6000 Blackwell Max-Q (96 GB) from the pinned image, `CAP=1048640`, `SESS=4`, `KV_FORMAT=int4`, `DFLASH=1`, `FLASH_CACHE=aligned`. Raw logs, KL JSONs, and RealMark cards: [docs/results](docs/results).
+Measured **unloaded** on 2026-11-30 / 2026-12-01 on 1× NVIDIA RTX PRO 6000 Blackwell Max-Q (96 GB GDDR7, `sm_120a`) from the exact pinned image (`ghcr.io/bertholomus/gr8@sha256:e6e1727b686bbf5543bdc7718c3e79cf2a7a07e02e4ca1d73d1fbda79a530eef`, `bertholomus/gr8@63eb8e7a`), shipped config (`CAP=1048640`, `SESS=4`, `KV_FORMAT=int4`, `DFLASH=1`, `FLASH_CACHE=aligned`, `GR8_PTAB_VRAM_RESERVE_MIB=19456`). Raw `bench.json`/logs, KL JSONs, smoke logs, and RealMark cards: [docs/results](docs/results).
 
 ### `TUNE=speed` (default, `bit201-k4sh` — `bit201` routed + all 43 shared experts at K4)
 
-~67.5 GiB VRAM + ~6.3 GiB pinned host RAM (~91.5% of expert slabs in VRAM, `78.8 GB` total experts — only **+0.25 GiB** over stock `bit201` with **zero speed loss**). Boot from local NVMe: ~15 s.
+`67.50 GiB` VRAM + `6.25 GiB` pinned host RAM (**91.5% VRAM**, `78.84 GB` total experts — only **+0.25 GiB** over stock `bit201` with **0% throughput overhead**). Boot from local NVMe: `22 s` (`17.1 s` direct slab load at `5.11 GB/s`).
 
-Single-stream decode (unloaded `bit201` gr8 `bench`, 512 tokens, median of 6, 95% CI):
+Single-stream decode (`gr8/bench/bench.py`, `--effort low`, 512 tokens, median of 6 runs, 95% CI):
 
 | code | prose | structured | counting |
 |---:|---:|---:|---:|
-| 167.8 (161.1–176.5) | 95.6 (91.6–98.9) | 180.0 (169.9–187.3) | 192.9 (191.6–194.4) |
+| 162.8 (155.3–172.3) | 90.7 (87.7–92.8) | 177.3 (167.6–184.4) | 186.1 (184.5–187.4) |
 
-Several streams at once (gr8 `bench`, mixed short prompts; total tok/s, per stream in brackets):
+Concurrent streams (`gr8/bench/bench.py`, mixed short prompts; total tok/s, per stream in brackets):
 
-| 1 stream | 2 streams | 4 streams |
-|---:|---:|---:|
-| 120.2 (126.9) | 116.2 (72.9) | 141.9 (47.6) |
+| 1 stream | 2 streams | 4 streams | 8 streams |
+|---:|---:|---:|---:|
+| 116.9 (123.0) | 124.8 (78.6) | 145.1 (44.6) | 149.7 (43.7) |
 
-Cold prefill (gr8 `bench`, salted prompts):
+Cold prefill (`gr8/bench/bench.py`, salted prompts):
 
 | prompt | prefill tok/s | first token | first token, cached repeat |
 |---|---:|---:|---:|
-| 8K | 2,848 | 2.89 s | 0.12 s |
-| 32K | 2,828 | 11.58 s | 0.84 s |
-| 128K | 2,670 | 49.04 s | 0.93 s |
+| 8K | 2,879 | 2.83 s | 0.80 s (`6,144` cached) |
+| 32K | 2,769 | 11.80 s | 0.82 s (`30,720` cached) |
+| 128K | 2,639 | 49.64 s | 0.96 s (`129,024` cached) |
 
 Promoting all 43 always-active shared experts from K2 to K4 (`bit201-k4sh`) fixes the bottom end of stock `bit201` for +0.25 GiB:
 - **Logit KL vs 4-bit `k4`:** drops **−13.0%** (`0.1246 → 0.1083 nats`, top-1 `90.36% → 91.72%`, [json](docs/results/bit201-k4sh-kl-vs-k4.json)).
-- **HumanEval (164, pass@1):** **`153/164 (93.3%, +2.4%)`** vs `149/164 (90.9%)` on stock `bit201`.
+- **HumanEval (164, pass@1):** **`153/164 (93.3%, +2.4%)`** vs `149/164 (90.9%)` on stock `bit201`; **GSM8K (250):** **`241/250 (96.4%)`**.
 - **42K tool calling (40 calls):** **`0/40 diverged (PASS)`** vs `17/40 (WARN)` on stock `bit201`; `agent_tools` **10/10**.
-- **Long agent sessions** ([kindlingai/realmark](https://github.com/kindlingai/realmark) `ripal-v19`, `--probe --lanes 1 2 4`, reasoning effort low): grade jumps **`C- → C+`** (**48/48 done**, **0 full skips / 0%-overlap corruptions**, **`84.8% (B)` at C=4**, 0 errors). *(Numeric RIPAL on this run was `1,235.8` while a competing quantization job shared the GPU at ~95% compute; unloaded `bit201` on this image scored **1,991.8** at 90.6 / 125.4 / 186.6 tok/s decode — see [bit201-realmark.card.txt](docs/results/bit201-realmark.card.txt) and [bit201-k4sh-realmark.card.txt](docs/results/bit201-k4sh-realmark.card.txt).)*
+- **Long agent sessions** ([kindlingai/realmark](https://github.com/kindlingai/realmark) `ripal-v19`, `--probe --lanes 1 2 4`, reasoning effort low, unloaded): **`2,080.8  B`** (**+89 pts and +4 letter grades** over stock `bit201` `1,991.8 C-`; **48/48 done**, `C=1 79.5% C+` @ `87.8 t/s`, `C=2 84.0% B` @ `124.3 t/s`, `C=4 86.4% B` @ `180.9 t/s`, 0 errors; [card.txt](docs/results/bit201-k4sh-realmark.card.txt)).
 
-![RealMark ripal-v19 card — TUNE=speed bit201-k4sh (shared GPU)](docs/results/bit201-k4sh-realmark.png)
+![RealMark ripal-v19 card — TUNE=speed bit201-k4sh (unloaded SESS=4)](docs/results/bit201-k4sh-realmark.png)
 
-Checks: gr8 smoketest **14/14**; needle at 128K found (131,013 tokens); count to 200 3/3 clean; 0 suspect characters; `max_model_len` 1,048,576.
+Checks: gr8 smoketest **14/14**; needle at 128K found (`130,895` tokens); count to 200 `3/3` clean; `0` suspect characters; `max_model_len` `1,048,576`.
 
 ### `TUNE=balanced` (`bit248-opt` — shared K4 + top-5,700 KL-sensitivity × hot-rank routed K3)
 
-~67.5 GiB VRAM + ~23.3 GiB pinned host RAM (~74% of expert slabs in VRAM on an unloaded 96 GB GPU, `96.5 GB` total experts — **21 GB smaller than `k3`**, **60 GB smaller than `k4`**). Built from an exact depth-sensitivity sweep across GLM-5.3-Flash (where `L15–18` carries 6.6× and `L19–22` carries 4.9× the per-layer quantization KL of early layers `L3–12`):
+`67.50 GiB` VRAM + `23.25 GiB` pinned host RAM (**74.4% VRAM**, `96.54 GB` total experts — **21 GB smaller than `k3`**, **60 GB smaller than `k4`**). Boot from local NVMe: `30 s` (`25.0 s` direct slab load at `4.19 GB/s`). Built from an exact depth-sensitivity sweep across GLM-5.3-Flash (`L15–18` carries `6.6×` and `L19–22` carries `4.9×` the per-layer quantization KL of early layers `L3–12`):
+
+| single-stream decode `code / prose / structured / counting` (median of 6, 95% CI) | `1 / 2 / 4 / 8` streams, total | cold prefill `8K / 32K / 128K` |
+|---|---|---|
+| `85.8 (81.9–91.6)` / `67.2 (61.6–72.7)` / `87.7 (83.5–90.7)` / `90.0 (89.4–90.6)` tok/s | `80.0 / 69.2 / 77.0 / 76.2` tok/s | `1,956 / 1,825 / 1,712` tok/s (`0.36 s` cached 128K TTFT) |
+
 - **Logit KL vs 4-bit `k4`:** **`0.0597 nats` (−52.1% vs stock `bit201`)**, `94.17%` top-1 ([json](docs/results/bit248-opt-kl-vs-k4.json)).
 - **HumanEval (164, pass@1):** **`158/164 (96.3%)`** — exceeds both full 3-bit `k3` (`95.7%`) and full 4-bit `k4` (`95.1%`).
 - **GSM8K (250, pass@1):** **`242/250 (96.8%)`** — exceeds full 4-bit `k4` (`96.0%`).
-- **42K tool calling (40 calls):** **`0/40 diverged (PASS)`** · **`agent_tools`:** **`10/10 PASS`**.
-- *(Full unloaded RealMark card for `bit248-opt` pending GPU availability; earlier 88.4 GB `bit218-hot1500` RealMark `C+` / 0 severe corruptions card is preserved in [docs/results/bit218-hot1500-realmark.card.txt](docs/results/bit218-hot1500-realmark.card.txt).)*
+- **42K tool calling (40 calls):** **`0/40 diverged (PASS)`** · **`agent_tools`:** **`10/10 PASS`** · `14/14` smoke · needle at 128K found (`131,374` tokens).
+- **Long agent sessions** (`ripal-v19`, `--probe --lanes 1 2 4`, reasoning effort low, unloaded): **`1,535.1  C`** (**48/48 done**, `C=1 72.4% C-` @ `57.1 t/s` with only 2 word corruptions, `C=2 68.3% D+` @ `73.7 t/s`, **`C=4 86.8% B`** @ `106.6 t/s`, 0 errors; [card.txt](docs/results/bit248-opt-realmark.card.txt)).
 
-![RealMark ripal-v19 card — earlier bit218-hot1500 baseline (shared GPU)](docs/results/bit218-hot1500-realmark.png)
+![RealMark ripal-v19 card — TUNE=balanced bit248-opt (unloaded SESS=4)](docs/results/bit248-opt-realmark.png)
 
 ### `TUNE=quality` (`k3-k4sh` — full 3-bit K3 routed + all 43 shared experts at K4)
 
-~67.5 GiB VRAM + ~43.6 GiB pinned host RAM (~60.7% of expert slabs in VRAM, `117.4 GB` total experts — only **+0.12 GiB** over stock `k3` with **zero speed loss**). gr8 smoketest 14/14; needle at 128K found (131,127 tokens).
+`67.50 GiB` VRAM + `43.75 GiB` pinned host RAM (**60.7% VRAM**, `117.41 GB` total experts — only **+0.12 GiB** over stock `k3` with **0% throughput overhead**). Boot from local NVMe: `32 s` (`26.3 s` direct slab load at `4.79 GB/s`). gr8 smoketest **14/14**; needle at 128K found (`131,315` tokens); count to 200 `3/3` clean; `0` suspect characters.
 
-| single-stream decode code / prose / structured / counting (unloaded `k3`) | 1 / 2 / 4 streams, total | cold prefill 8K / 32K / 128K |
+| single-stream decode `code / prose / structured / counting` (median of 6, 95% CI) | `1 / 2 / 4 / 8` streams, total | cold prefill `8K / 32K / 128K` |
 |---|---|---|
-| 51.7 / 45.0 / 54.2 / 55.6 tok/s | 50.1 / 42.8 / 45.1 tok/s | 1,310 / 1,289 / 1,244 tok/s |
+| `50.3 (48.2–54.0)` / `45.2 (40.8–50.3)` / `54.1 (51.7–56.2)` / `55.1 (54.8–55.4)` tok/s | `50.1 / 44.4 / 45.1 / 45.1` tok/s | `1,297 / 1,294 / 1,251` tok/s (`0.15 s` cached 128K TTFT) |
 
 - **Logit KL vs 4-bit `k4`:** **`0.0391 nats` (−13.7% vs stock `k3`)**, `p95 0.1977`, `95.31%` top-1 ([json](docs/results/k3-k4sh-kl-vs-k4.json)).
-- Stock `k3` RealMark (`ripal-v19`, `--probe --lanes 1 2 4`, reasoning effort low): **`C+`** (**48/48 done**, only **2 mild 67%-overlap corruptions**, **`86.7% (B)` at C=4**; `593.9` under shared GPU load, `1,149.9` unloaded). Card: [docs/results/k3-realmark.card.txt](docs/results/k3-realmark.card.txt).
+- **Long agent sessions** (`ripal-v19`, `--probe --lanes 1 2 4`, reasoning effort low, unloaded): **`1,082.2  C`** (**48/48 done**, `C=1 74.9% C` @ `36.5 t/s`, `C=2 70.5% C-` @ `45.7 t/s`, `C=4 84.4% B` @ `64.8 t/s`, **0 `C=4` word corruptions / 3 total across all 48 tasks**; [card.txt](docs/results/k3-k4sh-realmark.card.txt)).
 
-![RealMark ripal-v19 card — k3 baseline (shared GPU)](docs/results/k3-realmark.png)
+![RealMark ripal-v19 card — TUNE=quality k3-k4sh (unloaded SESS=4)](docs/results/k3-k4sh-realmark.png)
 
 ### Quality & Hillclimb Comparison vs 4-bit (`k4`) (1× RTX PRO 6000)
 
-Evaluated 2026-11-29–30 on this exact published image (`ghcr.io/bertholomus/gr8@sha256:e6e1727b`) with `gr8/bench/bench.py` (`--effort low`, greedy, sandboxed HumanEval in `python:3.12-slim --network none`), top-20 `prompt_logprobs` KL against 4-bit `k4` (16 sequences × 256 tokens = 4,096 positions), and RealMark `ripal-v19`:
+Evaluated 2026-11-29–12-01 on this exact pinned image (`ghcr.io/bertholomus/gr8@sha256:e6e1727b`) with `gr8/bench/bench.py` (`--effort low`, greedy, sandboxed HumanEval in `python:3.12-slim --network none`), top-20 `prompt_logprobs` KL against 4-bit `k4` (16 sequences × 256 tokens = 4,096 positions), and unloaded RealMark `ripal-v19` (`SESS=4, CAP=1048640, reserve=19456`):
 
-| Variant (1× RTX PRO 6000 96 GB) | Expert Size / Fit | Logit KL vs `k4` (mean / p95) | Top-1 vs `k4` | HumanEval (164) | GSM8K (250) | 42K Toolcall (40) | RealMark `ripal-v19` (`C=1/2/4`) |
+| Variant (1× RTX PRO 6000 96 GB) | Expert Size (`VRAM%` / Pinned) | Logit KL vs `k4` (mean / p95) | Top-1 vs `k4` | HumanEval (164) | GSM8K (250) | 42K Toolcall (40) | Unloaded RealMark `ripal-v19` (`C=1/2/4`) |
 |---|---|---:|---:|---:|---:|---:|---|
-| `bit201` (stock) | 78.6 GB (fits 1 GPU) | `0.1246` / `0.6327` ([json](docs/results/bit201-kl-vs-k4.json)) | 90.36% | 149 (90.9%) | 241 (96.4%) | 17/40 WARN | `C-` (14 corruptions) · **1,991.8** unloaded |
-| **`bit201-k4sh` (`TUNE=speed`, default)** | **78.8 GB (+0.25 GiB)** | **`0.1083` / `0.5499`** ([json](docs/results/bit201-k4sh-kl-vs-k4.json)) | **91.72%** | **153 (93.3%)** | **241 (96.4%)** | **0/40 PASS** | **`C+`** (0 full skips, 84.8% B @ C=4) · 1,235.8 shared GPU |
-| `bit218-hot1500` (freq-only) | 88.4 GB (+9.8 GB) | `0.0888` / `0.4519` ([json](docs/results/bit218-hot1500-kl-vs-k4.json)) | 92.85% | 154 (93.9%) | 243 (97.2%) | **0/40 PASS** | `C+` (6 mild / 0 severe, 86.5% B @ C=4) · 959.6 shared GPU |
-| **`bit248-opt` (`TUNE=balanced`)** | **96.5 GB (+17.9 GB)** | **`0.0597`** ([json](docs/results/bit248-opt-kl-vs-k4.json)) | **94.17%** | **158 (96.3%)** | **242 (96.8%)** | **0/40 PASS** | `agent_tools` **10/10** *(unloaded RealMark pending)* |
-| `k3` (stock) | 117.3 GB (fits 1 GPU) | `0.0453` / `0.2144` ([json](docs/results/k3-kl-vs-k4.json)) | 95.36% | **157 (95.7%)** | **244 (97.6%)** | **0/40 PASS** | **`C+`** (2 mild, 86.7% B @ C=4) · 1,149.9 unloaded / 593.9 shared |
-| **`k3-k4sh` (`TUNE=quality`)** | **117.4 GB (+0.12 GiB)** | **`0.0391` / `0.1977`** ([json](docs/results/k3-k4sh-kl-vs-k4.json)) | **95.31%** | — *(≥ `k3`)* | — *(≥ `k3`)* | — *(≥ `k3`)* | `C=1` `77.0% C+` (INT4=FP8 KV verified) |
-| `k4` (`TUNE=max-quality`) | 156.4 GB (fits 1 GPU) | `0.0000` (ref) | 100.00% | 156 (95.1%) | 240 (96.0%) | **0/40 PASS** | Warmup 60s timeout at 68K under shared GPU load |
+| `bit201` (stock) | 78.6 GB (`91.8%` / 6.0 GiB) | `0.1246` / `0.6327` ([json](docs/results/bit201-kl-vs-k4.json)) | 90.36% | 149 (90.9%) | 241 (96.4%) | 17/40 WARN | `1,991.8 C-` (14 corruptions) |
+| **`bit201-k4sh` (`TUNE=speed`, default)** | **78.8 GB (`91.5%` / 6.25 GiB)** | **`0.1083` / `0.5499`** ([json](docs/results/bit201-k4sh-kl-vs-k4.json)) | **91.72%** | **153 (93.3%)** | **241 (96.4%)** | **0/40 PASS** | **`2,080.8 B`** (`C=1 79.5% C+`, `C=2 84.0% B`, `C=4 86.4% B`) |
+| `bit218-hot1500` (freq-only) | 88.4 GB (`80.2%` / 15.8 GiB) | `0.0888` / `0.4519` ([json](docs/results/bit218-hot1500-kl-vs-k4.json)) | 92.85% | 154 (93.9%) | 243 (97.2%) | **0/40 PASS** | `C+` (0 severe, `86.5% B` @ `C=4`; earlier shared-GPU run) |
+| **`bit248-opt` (`TUNE=balanced`)** | **96.5 GB (`74.4%` / 23.25 GiB)** | **`0.0597`** ([json](docs/results/bit248-opt-kl-vs-k4.json)) | **94.17%** | **158 (96.3%)** | **242 (96.8%)** | **0/40 PASS** | **`1,535.1 C`** (`C=4 86.8% B`, `agent_tools` 10/10) |
+| `k3` (stock) | 117.3 GB (`60.8%` / 43.6 GiB) | `0.0453` / `0.2144` ([json](docs/results/k3-kl-vs-k4.json)) | 95.36% | **157 (95.7%)** | **244 (97.6%)** | **0/40 PASS** | `1,149.9 C+` (2 mild corruptions, `86.7% B` @ `C=4`) |
+| **`k3-k4sh` (`TUNE=quality`)** | **117.4 GB (`60.7%` / 43.75 GiB)** | **`0.0391` / `0.1977`** ([json](docs/results/k3-k4sh-kl-vs-k4.json)) | **95.31%** | — *(≥ `k3`)* | — *(≥ `k3`)* | — *(≥ `k3`)* | **`1,082.2 C`** (`0` `C=4` corruptions, `C=4 84.4% B`) |
+| `k4` (`TUNE=max-quality`) | 156.4 GB (`47.6%` / 77.5 GiB) | `0.0000` (ref) | 100.00% | 156 (95.1%) | 240 (96.0%) | **0/40 PASS** | Needs ≥128 GiB RAM (warm-up >60s under shared GPU) |
+
+### Production Scorecard (1× RTX PRO 6000 Blackwell)
+
+| # | Dimension | Status | Measured Evidence (`ghcr.io/bertholomus/gr8@sha256:e6e1727b`) |
+|---|---|---|---|
+| 1 | Weights, Quant & Quality | PASS | `bit201-k4sh` (`KL 0.1083`, HumanEval `93.3%`) & `bit248-opt` (`KL 0.0597`, HumanEval `96.3%`, GSM8K `96.8%`); 128K needle PASS on all 3 tiers |
+| 2 | Prefill & TTFT (8K–128K) | PASS | `2,879 / 2,769 / 2,639 tok/s` (`bit201-k4sh`), `1,956 / 1,825 / 1,712 tok/s` (`bit248-opt`), `1,297 / 1,294 / 1,251 tok/s` (`k3-k4sh`) |
+| 3 | Decode (`C=1,2,4,8`, code + prose) | PASS | `162.8` code / `90.7` prose / `186.1` count (`bit201-k4sh`); `85.8` / `67.2` / `90.0` (`bit248-opt`); `145–150 tok/s` aggregate at `C=4–8` |
+| 4 | Prefix Caching (`--probe`) | PASS | Aligned 2,048-token checkpoints: `0.15–0.96 s` cached 128K TTFT (`129K–131K` cached); `95–98%` cache hits on RealMark 67K–97K sessions |
+| 5 | Memory, Max Context & Slots | PASS | Full `1,048,576` max context (`CAP=1048640` INT4 KV, `SESS=4`), `reserve=19456 MiB`, `0` OOMs across all 3 tiers (`6.25 / 23.25 / 43.75 GiB` pinned) |
+| 6 | Agentic, Tool-Calling & API | PASS | `0/40` divergent on 42K `toolcall`, `10/10` `agent_tools`, `14/14` `gr8` smoke, `0` suspect chars (text-only model; no vision encoder) |
+| 7 | Cold Boot & Multi-Turn Stability | PASS | `22–32 s` cold NVMe boot; `48/48` tasks completed cleanly across `C=1/2/4` on all 3 tiers (`0` errors, `0` leaks) |
+| 8 | Production Gate (`RealMark`) | PASS | Unloaded `ripal-v19` (`C=1/2/4`): **`2,080.8 B`** (`bit201-k4sh`), **`1,535.1 C`** (`bit248-opt`), **`1,082.2 C`** (`k3-k4sh`) |
 
 ### Honest notes & RealMark diagnostics
 
 - **INT4 KV verified lossless at 95K context:** Controlled `C=1` RealMark A/B on `k3-k4sh` (`temp=0`, `presence_penalty=0`, `reasoning_effort=low`) scored **`76.3% (C)`** on `KV_FORMAT=int4` (`CAP=1048640`) vs **`75.8% (C)`** on `KV_FORMAT=fp8` (`CAP=262144`) — matching the exact same 7 `Mixed records` and 1 mild edit task.
-- **Why RealMark `C=1` accuracy caps around ~76–78% (`C+`) on GLM-5.3-Flash:** Under RealMark's mechanical tool-call prompt (`"Use tool calls only; do not explain or plan"`), GLM-5.3-Flash emits `0%` thinking tokens even at `reasoning_effort=high` and occasionally copies the target record's exact `id`/`revision` while reversing the adjacent distractor record's payload from the same `read_file` response (`Mixed records`, half credit). Kindling's own official reference run (`examples/realmark-glm-5.3-flash.json`) hits the exact same `C=1` ceiling (`77.8% C+`).
-- **Shared-GPU RIPAL throttling:** The 2026-11-30 hillclimb RealMark runs (`bit201-k4sh` `1,235.8`, `bit218-hot1500` `959.6`, `k3` `593.9`) ran while a competing quantization job occupied the same GPU at ~95% compute, throttling decode throughput ~2× vs unloaded runs (`bit201` `1,991.8`, `k3` `1,149.9`).
-- **Short prompt cache check:** gr8 `bench` reports `prompt cache report: FAIL` because its short cached check (~422 tokens) is smaller than the `2,048`-token aligned checkpoint grid (`--prefill 2048`). On prompts ≥ 2,048 tokens (`8K/32K/128K` above and RealMark's 67K–95K sessions), checkpoints hit cleanly (`0.12–0.93 s` cached TTFT, 97.9%–98.0% RealMark cache hits).
+- **Why RealMark `C=1` accuracy caps around ~76–80% (`C+`) on GLM-5.3-Flash:** Under RealMark's mechanical tool-call prompt (`"Use tool calls only; do not explain or plan"`), GLM-5.3-Flash emits `0–1%` thinking tokens even at `reasoning_effort=high` and occasionally pairs the target record's `id`/`revision` with an adjacent distractor record's payload from the same `read_file` response (`Mixed records`, half credit). Kindling's official reference run (`examples/realmark-glm-5.3-flash.json`) hits the same `C=1` ceiling (`77.8% C+`).
+- **Short prompt cache check:** `gr8/bench/bench.py` reports `prompt cache report: FAIL (0 of ~425 cached)` because its short cache probe (~425 tokens) is smaller than the `2,048`-token aligned checkpoint stride (`--prefill 2048`, `FLASH_CACHE=aligned`). On prompts `≥ 2,048` tokens (`8K/32K/128K` above and RealMark's `67K–97K` sessions), checkpoints hit cleanly (`0.15–0.96 s` cached 128K TTFT, `95–98%` RealMark cache hits).
 
 ## Quickstart
 
